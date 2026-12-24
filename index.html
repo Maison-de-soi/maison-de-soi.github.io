@@ -1,19 +1,661 @@
 <!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Maison de Soi</title><link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjQgMTI0Ij48cmVjdCB3aWR0aD0iMTI0IiBoZWlnaHQ9IjEyNCIgcng9IjI3IiBmaWxsPSIjNTE0MjM2Ii8+PGcgZmlsbD0iI0YzRUVFNiIgZm9udC1mYW1pbHk9Ikdlb3JnaWEsc2VyaWYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPjx0ZXh0IHg9IjYyIiB5PSI1NiIgZm9udC1zaXplPSIyMiI+TWFpc29uPC90ZXh0Pjx0ZXh0IHg9IjYyIiB5PSI3OSIgZm9udC1zaXplPSIyNCIgZm9udC1zdHlsZT0iaXRhbGljIj5kZSBTb2k8L3RleHQ+PC9nPjwvc3ZnPg=="><meta name="theme-color" content="#514236"><style>
-*{box-sizing:border-box}body{margin:0;background:#f6f2eb;color:#514236;font:15px system-ui}header{text-align:center;padding:28px 12px 18px}h1{font:italic 42px Georgia;margin:0}small{letter-spacing:3px}nav{display:flex;overflow:auto;gap:8px;padding:12px;position:sticky;top:0;background:#f6f2eb;z-index:2}button,input,select{font:inherit;border:1px solid #d7c9b9;border-radius:9px;padding:10px;background:#fffdf9;color:#514236}button{cursor:pointer}button.active,.primary{background:#655040;color:white}main{max-width:1000px;margin:auto;padding:16px}.panel{background:#fffdf9;border:1px solid #e0d6ca;border-radius:16px;padding:16px;margin-bottom:16px}h2{font:26px Georgia;margin:0 0 14px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px}.item{border:1px solid #e0d6ca;border-radius:12px;overflow:hidden;background:white;padding:9px}.item img{width:100%;height:170px;object-fit:contain;background:#f3eee7}.placeholder{height:110px;display:grid;place-items:center;background:#eee5d9;font-size:32px}.fields{display:flex;flex-wrap:wrap;gap:8px}.fields>*{flex:1;min-width:125px}label{display:block;margin:8px 0}p{line-height:1.5}.muted{color:#8a7969;font-size:13px}a{color:#655040}button{margin:3px 0} .stats{display:flex;gap:12px;flex-wrap:wrap}.stats div{flex:1;min-width:100px;background:#ede5da;padding:16px;border-radius:12px}.stats b{display:block;font:28px Georgia}body,nav{background:#F3EEE6}header{border-bottom:1px solid #D9CCBD}header h1{font:36px Georgia,serif}header small{display:block;margin-top:12px;color:#927D69;font-size:9px}#welcome{position:fixed;inset:0;z-index:99;background:#514236;color:#F3EEE6;display:grid;place-content:center;text-align:center;animation:vanish .35s 1.4s forwards}#welcome h1{font:italic 36px Georgia,serif}#welcome small{font-size:9px;color:#D9CCBD;margin-top:15px}@keyframes vanish{to{opacity:0;visibility:hidden;pointer-events:none}}nav{display:grid;grid-template-columns:repeat(3,1fr);position:static;max-width:1000px;margin:auto}nav button{background:#E8DFD3;min-height:65px}nav button.active{background:#514236;color:#F3EEE6}</style><div id="welcome" onclick="this.remove()"><h1>Maison de Soi</h1><small>THE ART OF BEING YOU</small></div><header><h1>Maison de Soi</h1><small>THE ART OF BEING YOU</small></header><nav id="nav"></nav><main id="main"></main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
-const cats=['Üst giyim','Alt giyim','Elbise','Dış giyim','Ayakkabı','Çanta','Aksesuar','Parfüm'];const seasons=['Tüm sezonlar','İlkbahar','Yaz','Sonbahar','Kış'];const tabs=['Gardırobum','Kombin stüdyosu','Takvim','İstek listem','Ayıklama','Analiz'];let db;try{db=JSON.parse(localStorage.getItem('maisonIlos'))||{items:[],outfits:[],calendar:[]}}catch{db={items:[],outfits:[],calendar:[]}}let tab=0,chosen=new Set(),photo='',editing=null;const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const money=n=>Number(n||0).toLocaleString('tr-TR')+' TL';function save(){if(!user)return false;const snapshot=JSON.parse(JSON.stringify(db));const owner=user.id;pending=pending.then(()=>sync(snapshot,owner)).catch(e=>{notice('Kaydedilemedi: '+e.message+' | Tekrar dene veya yedek al.');});return true}function go(i){tab=i;chosen.clear();render()}function opts(a){return a.map(x=>`<option>${esc(x)}</option>`).join('')}function card(x,select=false){return `<article class="item">${x.photo?`<img src="${esc(x.photo)}">`:'<div class="placeholder">♧</div>'}<b>${esc(x.name)}</b><p class="muted">${esc(x.brand)} · ${esc(x.color)}<br>${esc(x.cat)} · ${money(x.price)}</p>${select?`<label><input type="checkbox" ${chosen.has(x.id)?'checked':''} onchange="pick('${x.id}',this.checked)"> Kombine ekle</label>`:`<button onclick="edit('${x.id}')">Düzenle</button> ${x.status==='wish'?`<button onclick="statusTo('${x.id}','owned')">Satın aldım</button><button onclick="match('${x.id}')">Uyum analizi</button>`:x.status==='owned'?`<button onclick="wear('${x.id}')">Giydim (${x.wears||0})</button><button onclick="statusTo('${x.id}','remove')">Ayır</button>`:`<button onclick="statusTo('${x.id}','owned')">Geri al</button>`}<button onclick="del('${x.id}')">Sil</button>`}${x.url&&/^https?:\/\//i.test(x.url)?`<p><a href="${esc(x.url)}" target="_blank" rel="noopener">Ürün bağlantısı</a></p>`:''}</article>`}function render(){ $('nav').innerHTML=tabs.map((t,i)=>`<button class="${tab===i?'active':''}" onclick="go(${i})">${t}</button>`).join('');let owned=db.items.filter(x=>x.status==='owned');let m=$('main');if([0,3,4].includes(tab)){m.innerHTML=`<div class="panel"><h2>${tabs[tab]}</h2><button class="primary" onclick="edit()">+ Yeni parça</button><div id="editor"></div><div class="fields"><input id="q" placeholder="İsim, marka, renk ara" oninput="filter()"><select id="catf" onchange="filter()"><option value="">Tüm kategoriler</option>${opts(cats)}</select><select id="sf" onchange="filter()"><option value="">Tüm sezonlar</option>${opts(seasons.slice(1))}</select><input id="cf" placeholder="Renk" oninput="filter()"><input id="bf" placeholder="Marka" oninput="filter()"></div></div><div class="grid" id="items"></div><div id="match"></div>`;filter()}else if(tab===1){m.innerHTML=`<div class="panel"><h2>Kombin stüdyosu</h2><input id="oname" placeholder="Kombin adı"><button class="primary" onclick="makeOutfit()">Kombini kaydet</button><button onclick="suggest()">Kural tabanlı öneri</button><p class="muted">Parçalarını seç veya basit renk uyumu önerisini dene.</p></div><div class="grid">${owned.map(x=>card(x,true)).join('')}</div><h2>Kayıtlı kombinler</h2>${db.outfits.map(o=>`<div class="panel"><b>${esc(o.name)}</b><div class="grid">${o.ids.map(id=>db.items.find(x=>x.id===id)).filter(Boolean).map(x=>card(x,true)).join('')}</div><button onclick="removeOutfit('${o.id}')">Kombini sil</button></div>`).join('')}`}else if(tab===2){m.innerHTML=`<div class="panel"><h2>Kombin takvimi</h2><input type="date" id="date"><select id="outfit">${db.outfits.map(o=>`<option value="${o.id}">${esc(o.name)}</option>`).join('')}</select><button onclick="plan()">Planla</button></div>${db.calendar.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(c=>`<div class="panel">${esc(c.date)} · ${esc(db.outfits.find(o=>o.id===c.outfit)?.name||'Silinmiş kombin')} <button onclick="unplan('${c.id}')">Kaldır</button></div>`).join('')}`}else{let total=owned.reduce((s,x)=>s+Number(x.price||0),0);m.innerHTML=`<div class="panel"><h2>Gardırop analizi</h2><div class="stats"><div><b>${owned.length}</b>Parça</div><div><b>${money(total)}</b>Toplam alış fiyatı</div><div><b>${owned.reduce((s,x)=>s+(x.wears||0),0)}</b>Kullanım</div></div>${owned.map(x=>`<p>${esc(x.name)} · ${x.wears||0} kullanım · ${x.wears?money(x.price/x.wears)+' / kullanım':'Henüz kayıt yok'}</p>`).join('')}</div><div class="panel"><h2>Yedekleme</h2><button onclick="backup()">Verileri dışa aktar</button><label>Yedekten geri yükle <input type="file" accept="application/json" onchange="restore(this)"></label><p class="muted">Veriler hesabınıza kaydedilir. Diğer cihazda sayfayı yenileyerek güncel kayıtları görebilirsiniz.</p></div>`}}
-function filter(){let status=['owned','','','wish','remove'][tab];let q=$('q').value.toLocaleLowerCase('tr'),c=$('catf').value,s=$('sf').value,cf=$('cf').value.toLocaleLowerCase('tr'),bf=$('bf').value.toLocaleLowerCase('tr');$('items').innerHTML=db.items.filter(x=>x.status===status&&(!c||x.cat===c)&&(!s||x.season===s||x.season==='Tüm sezonlar')&&[x.name,x.brand,x.color].join(' ').toLocaleLowerCase('tr').includes(q)&&x.color.toLocaleLowerCase('tr').includes(cf)&&x.brand.toLocaleLowerCase('tr').includes(bf)).map(x=>card(x)).join('')||'<p class="muted">Henüz parça yok.</p>'}function edit(id){let x=db.items.find(y=>y.id===id)||{};editing=id;photo=x.photo||'';$('editor').innerHTML=`<div class="panel"><div class="fields"><input id="name" placeholder="Parça adı" value="${esc(x.name)}"><input id="brand" placeholder="Marka" value="${esc(x.brand)}"><input id="color" placeholder="Renk" value="${esc(x.color)}"><select id="cat">${opts(cats)}</select><select id="season">${opts(seasons)}</select><input id="price" type="number" min="0" placeholder="Fiyat TL" value="${esc(x.price)}"><input id="url" placeholder="Ürün bağlantısı" value="${esc(x.url)}"></div><label>Fotoğraf <input type="file" accept="image/*" onchange="loadPhoto(this)"></label><img id="preview" style="max-width:130px" src="${esc(photo)}"><br><button onclick="clean()">Beyaz arka planı temizle (deneysel)</button><button class="primary" onclick="store()">Kaydet</button><button onclick="$('editor').innerHTML=''">Vazgeç</button></div>`;$('cat').value=x.cat||cats[0];$('season').value=x.season||seasons[0]}function loadPhoto(el){let f=el.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{let im=new Image();im.onload=()=>{let c=document.createElement('canvas'),k=Math.min(1,600/Math.max(im.width,im.height));c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.8);$('preview').src=photo};im.src=r.result};r.readAsDataURL(f)}function clean(){if(!photo)return;let im=new Image();im.onload=()=>{let c=document.createElement('canvas');c.width=im.width;c.height=im.height;let g=c.getContext('2d');g.drawImage(im,0,0);let d=g.getImageData(0,0,c.width,c.height),a=d.data,w=c.width,h=c.height,seen=new Uint8Array(w*h),queue=[];function add(i){if(i<0||i>=w*h||seen[i])return;seen[i]=1;let j=i*4;if(Math.min(a[j],a[j+1],a[j+2])>225){a[j+3]=0;queue.push(i)}}for(let x=0;x<w;x++){add(x);add((h-1)*w+x)}for(let y=0;y<h;y++){add(y*w);add(y*w+w-1)}for(let n=0;n<queue.length;n++){let i=queue[n];if(i%w)add(i-1);if(i%w<w-1)add(i+1);add(i-w);add(i+w)}g.putImageData(d,0,0);photo=c.toDataURL('image/png');$('preview').src=photo};im.src=photo}function store(){if(!$('name').value.trim())return alert('Parça adı gir.');let old=db.items.find(x=>x.id===editing);let x={id:editing||crypto.randomUUID(),status:old?.status||({0:'owned',3:'wish',4:'remove'}[tab]),wears:old?.wears||0,photo};for(let k of ['name','brand','color','cat','season','price','url'])x[k]=$(k).value;db.items=db.items.filter(y=>y.id!==x.id);db.items.push(x);save();render()}function statusTo(id,s){db.items.find(x=>x.id===id).status=s;save();render()}function wear(id){db.items.find(x=>x.id===id).wears++;save();render()}function del(id){if(confirm('Bu parça silinsin mi?')){db.items=db.items.filter(x=>x.id!==id);save();render()}}function pick(id,v){v?chosen.add(id):chosen.delete(id)}function makeOutfit(){if(!chosen.size)return alert('Parça seç.');db.outfits.push({id:crypto.randomUUID(),name:$('oname').value||'Yeni kombin',ids:[...chosen]});chosen.clear();save();render()}function neutral(x){return /siyah|beyaz|ekru|bej|gri|lacivert|kahve|krem/i.test(x.color)}function suggest(){let a=db.items.filter(x=>x.status==='owned');chosen.clear();for(let c of ['Üst giyim','Alt giyim','Dış giyim','Ayakkabı','Çanta']){let x=a.find(y=>y.cat===c&&neutral(y))||a.find(y=>y.cat===c);if(x)chosen.add(x.id)}render();$('oname').value='Renk uyumu önerisi'}function match(id){let x=db.items.find(y=>y.id===id),a=db.items.filter(y=>y.status==='owned'&&y.cat!==x.cat&&(neutral(y)||neutral(x)||y.color.toLowerCase()===x.color.toLowerCase()));$('match').innerHTML=`<div class="panel"><h2>Olası renk eşleşmeleri (${a.length})</h2><p class="muted">Basit renk kuralı; stil veya gerçek kombin garantisi değil.</p><div class="grid">${a.map(y=>card(y)).join('')}</div></div>`}function removeOutfit(id){db.outfits=db.outfits.filter(x=>x.id!==id);db.calendar=db.calendar.filter(x=>x.outfit!==id);save();render()}function plan(){if(!$('date').value||!$('outfit').value)return alert('Tarih ve kombin seç.');db.calendar.push({id:crypto.randomUUID(),date:$('date').value,outfit:$('outfit').value});save();render()}function unplan(id){db.calendar=db.calendar.filter(x=>x.id!==id);save();render()}function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='Maison_Ilos_yedek.json';a.click()}function restore(el){let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(!Array.isArray(d.items)||!Array.isArray(d.outfits)||!Array.isArray(d.calendar))throw 0;if(confirm('Yedek kayıtları mevcut kayıtların yanına eklensin mi?')){let im=new Map(),om=new Map();for(const x of d.items){let id=crypto.randomUUID();im.set(x.id,id);db.items.push({...x,id})}for(const x of d.outfits){let id=crypto.randomUUID();om.set(x.id,id);db.outfits.push({...x,id,ids:x.ids.map(i=>im.get(i)).filter(Boolean)})}for(const x of d.calendar)if(om.has(x.outfit))db.calendar.push({...x,id:crypto.randomUUID(),outfit:om.get(x.outfit)});save();render()}}catch{alert('Geçersiz yedek')}};if(el.files[0])r.readAsText(el.files[0])}
+*{box-sizing:border-box}body{margin:0;background:#f6f2eb;color:#514236;font:15px system-ui}header{text-align:center;padding:28px 12px 18px}h1{font:italic 42px Georgia;margin:0}small{letter-spacing:3px}nav{display:flex;overflow:auto;gap:8px;padding:12px;position:static;background:#f6f2eb;z-index:2}button,input,select{font:inherit;border:1px solid #d7c9b9;border-radius:9px;padding:10px;background:#fffdf9;color:#514236}button{cursor:pointer}button.active,.primary{background:#655040;color:white}main{max-width:1000px;margin:auto;padding:16px}.panel{background:#fffdf9;border:1px solid #e0d6ca;border-radius:16px;padding:16px;margin-bottom:16px}h2{font:26px Georgia;margin:0 0 14px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px}.item{border:1px solid #e0d6ca;border-radius:12px;overflow:hidden;background:white;padding:9px}.item img{width:100%;height:170px;object-fit:contain;background:#f3eee7}.placeholder{height:110px;display:grid;place-items:center;background:#eee5d9;font-size:32px}.fields{display:flex;flex-wrap:wrap;gap:8px}.fields>*{flex:1;min-width:125px}label{display:block;margin:8px 0}p{line-height:1.5}.muted{color:#8a7969;font-size:13px}a{color:#655040}button{margin:3px 0} .stats{display:flex;gap:12px;flex-wrap:wrap}.stats div{flex:1;min-width:100px;background:#ede5da;padding:16px;border-radius:12px}.stats b{display:block;font:28px Georgia}body,nav{background:#F3EEE6}header{border-bottom:1px solid #D9CCBD}header h1{font:36px Georgia,serif}header small{display:block;margin-top:12px;color:#927D69;font-size:9px}#welcome{position:fixed;inset:0;z-index:99;background:#514236;color:#F3EEE6;display:grid;place-content:center;text-align:center;animation:vanish .35s 1.4s forwards}#welcome h1{font:italic 36px Georgia,serif}#welcome small{font-size:9px;color:#D9CCBD;margin-top:15px}@keyframes vanish{to{opacity:0;visibility:hidden;pointer-events:none}}nav{display:grid;grid-template-columns:repeat(3,1fr);position:static;max-width:1000px;margin:auto}nav button{background:#E8DFD3;min-height:65px}nav button.active{background:#514236;color:#F3EEE6}[hidden],#welcome{display:none!important}
+:root{--ink:#48362c;--line:#dfd5ca;--paper:#fffdf9}
+body{background:#faf7f2;color:var(--ink);font:14px system-ui;margin:auto;max-width:1024px}
+header{padding:24px 0 19px;border-color:var(--line)}
+header h1{font-size:32px;letter-spacing:-1px}
+header small{margin-top:7px;font-size:8px}
+main{padding:22px 18px calc(115px + env(safe-area-inset-bottom))}
+nav{position:fixed;top:auto;height:auto;bottom:0;left:0;right:0;background:#fffdf9;grid-template-columns:repeat(6,1fr);gap:0;border-top:1px solid var(--line);padding:7px 3px calc(9px + env(safe-area-inset-bottom))}
+nav button,nav button.active{background:none;border:none;min-height:53px;font-size:clamp(10px,2.8vw,13px);padding:3px 0;color:#796759}
+nav button.active{background:#eee5d9;color:#422d21;font-weight:600}
+svg{width:21px;height:21px;vertical-align:middle}
+nav svg{display:block;margin:0 auto 5px}
+button,input,select{min-width:0;max-width:100%;min-height:43px;margin:0;border-radius:12px;background:var(--paper);border-color:var(--line)}
+input,select{font-size:16px;width:100%}
+input[type=checkbox]{width:auto;min-height:0}
+button:active{opacity:.65}
+.primary{background:var(--ink);border-color:var(--ink);padding-inline:16px}
+.panel{border-color:var(--line)}
+#account{margin:0 18px;position:relative;z-index:3}
+summary{list-style:none;text-align:center;cursor:pointer;padding:12px 0;color:#756557;font-size:12px;overflow-wrap:anywhere}
+summary::-webkit-details-marker{display:none}
+summary svg{margin-right:6px;width:18px}
+summary:after{content:'⌄';margin-left:7px}
+details[open] summary:after{content:'⌃'}
+#account section{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding-bottom:10px}
+#loginform label,dialog label{font-size:13px}
+label input,label select{margin-top:6px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.row h2{margin:0;font-size:clamp(23px,6.9vw,32px)}
+#tools{margin:20px 0 12px}
+#tools input{flex:1}
+#tools button{white-space:nowrap}
+#filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+#filters button{grid-column:1/-1}
+.grid{grid-template-columns:repeat(auto-fill,minmax(min(155px,46%),1fr));gap:12px}
+.item{overflow-wrap:anywhere;display:flex;flex-direction:column;gap:7px;padding:9px;background:var(--paper);border-radius:16px}
+.item img,.placeholder{border-radius:10px;aspect-ratio:4/5;height:auto;width:100%;margin-bottom:4px}
+.placeholder svg{width:45px;height:45px}
+.item p{margin:0 0 5px}
+.item button{font-size:13px;min-height:39px;padding:7px}
+.item b{font:19px Georgia}
+.item>button:first-of-type{margin-top:auto}
+.empty{grid-column:1/-1;text-align:center;padding:38px 12px;background:linear-gradient(145deg,#f6efe6,#efe4d7);border-radius:25px;margin-top:12px}
+.empty h2{margin:20px auto 8px}
+.empty p{margin:0 auto 24px;color:#756253;max-width:280px}
+.empty>svg{width:104px;height:104px}
+.empty button{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px}
+.empty button svg{width:21px;height:21px}
+@media(max-width:600px){
+header{padding:17px 0 14px}
+main{padding-top:10px}
+.empty{padding:24px 14px;margin-top:4px}
+.empty>svg{width:clamp(66px,11svh,96px);height:clamp(66px,11svh,96px)}
+.empty h2{margin:12px auto 6px}
+.empty p{margin-bottom:16px}
+#tools{margin-top:14px}
+#count:empty{display:none}
+}
+dialog{width:min(96%,540px);border:none;background:var(--paper);color:inherit;border-radius:22px;padding:20px;max-height:92dvh;overscroll-behavior:contain}
+dialog::backdrop{background:#28170e66}
+dialog .fields>*{flex:1 1 42%;min-width:115px;margin:5px 0}
+dialog .fields label:last-child{flex-basis:100%}
+#preview{display:block;max-height:170px;max-width:100%;margin:12px auto;border-radius:12px}
+#preview[src=""]{display:none}
+#photoBox{text-align:center;padding:14px;background:#f3ede5;border-radius:15px;margin:15px 0}
+#photoBox label{cursor:pointer;padding:6px}
+.actions{display:flex;gap:8px;position:sticky;bottom:-20px;background:var(--paper);padding:14px 0}
+.actions button{flex:1}
+.panel>button,.panel>select,.panel>input{margin-top:8px}
+h2{margin-top:10px}
+@media(max-width:600px){dialog{margin:auto auto 0;width:100%;max-width:100%;border-radius:24px 24px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom))}}
+nav:empty{display:none!important} #staticView{padding:12px 18px 28px;text-align:center} #staticView .row{margin:20px 0} #staticView .sample{display:block;padding:13px 0;color:#765d48;border-block:1px solid var(--line);line-height:1.9;margin-top:18px} #staticView .empty{padding:24px 10px} #staticView .empty p{margin-bottom:4px} #staticView .primary{border-radius:12px;padding:12px}#separate,#saveParts{display:block;width:100%;margin:12px 0}
+#parts .row button{flex:1}
+#parts h2{flex:3}
+#trace{display:block;max-width:100%;max-height:48dvh;margin:10px auto;touch-action:manipulation}
+.piece{display:grid;grid-template-columns:38% 1fr;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.piece img{width:100%;height:119px;object-fit:contain;background:#ede7df;border-radius:12px;display:block;margin-top:7px}
+.piece div{display:grid;gap:5px;min-width:0}
+.piece label{margin:0}
+#photoActions{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
+#photoActions button{font-size:13px;padding:8px}
+#preview,#retouch{display:block;margin:0 auto;max-width:100%;max-height:31dvh;background:#faf8f4;object-fit:contain;border-radius:14px}
+#retouch{touch-action:none;max-height:42dvh}
+#photoBox{padding:12px}
+#guide p,#info{font-size:13px;line-height:1.45}
+#guide p{margin:6px auto}
+#info{display:block;color:#6d5544}
+#photoActions{display:block}
+.modes{display:flex;gap:5px}
+.modes button{flex:1}
+#threshold{accent-color:#584338;display:block;min-height:28px}
+#adjust label{margin:4px 0}
+#removePic,#separate{background:none;border:none;text-decoration:underline;min-height:37px;margin:0}
+#separate{font-size:13px;color:#614632}
+#photoBox label[for=file]{font-weight:600}
+#doneBrush{margin-top:6px;width:100%}
+.item img{aspect-ratio:4/5;background:#f8f5f0}
+.seasons,.shopDetails{min-width:0;grid-column:1/-1;margin:6px 0;padding:0;border:0;flex:1 0 100%!important}
+.seasons legend{font-size:13px;padding:0;margin-bottom:7px}
+.seasons div{display:flex;flex-wrap:wrap;gap:6px}
+.seasons button{padding:7px 11px;border-radius:20px;font-size:13px;min-height:39px}
+.seasons button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+.seasons button[aria-pressed=true]:before{content:'✓ ';font-size:12px}
+.seasons p,.hint{display:block;font-size:12px;line-height:1.4;margin:6px 0;color:#755f50}
+.shopDetails summary{text-align:left;font-size:14px;border-top:1px solid var(--line)}
+.piece .seasons{display:block}
+.piece .seasons div{display:flex}
+#filters>input,#filters>select{width:100%}
+#filters>.seasons{order:2}#filters>button{order:3}
+#cat{width:100%}
+dialog .fields label:has(#cat),dialog .fields label:has(#url){flex-basis:100%}
+.item .muted{color:#736050}
+.item a{display:block;padding:8px 0}
+</style><style>.itemInfo{padding-top:6px}
+.itemInfo .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.itemInfo .pair label{margin:5px 0;min-width:0}
+.itemInfo input,.itemInfo select{display:block;margin-top:5px;max-width:100%;min-width:0}
+.itemInfo .wide{grid-column:1/-1}
+.itemInfo .seasons{margin:12px 0}
+.extra,.colors{border-top:1px solid var(--line)}
+.extra summary,.colors summary{text-align:left;padding:15px 0;color:var(--ink);font-size:15px;font-weight:500}
+.extra summary:after,.colors summary:after{float:right}
+.extra[open]>summary{padding-bottom:6px}
+.colors>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(39px,1fr));gap:4px;padding-bottom:12px}
+.colors button{border:none;background:transparent;padding:3px;display:grid;place-content:center}
+.colors button:before{content:'';display:block;width:29px;height:29px;border-radius:50%;background:var(--swatch);border:1px solid #0002}
+.colors button[aria-pressed=true]:before{outline:2px solid var(--ink);outline-offset:3px}
+.starCheck{display:flex;align-items:center;gap:8px;min-height:41px;font-size:14px}
+.starCheck input[type=checkbox]{width:19px;height:19px;accent-color:var(--ink);margin:0}
+.itemInfo input[type=date]{appearance:none;min-height:44px}
+.stats b{overflow-wrap:anywhere}
+dialog .actions{z-index:2}
+</style><header><h1>Maison de Soi</h1><small>THE ART OF BEING YOU</small></header><section id="staticView"><p>Önizleme · Bu ekranda düzenleme yapılamaz.</p><div class="row"><h2>Gardırobum</h2><span class="primary">＋ Yeni parça</span></div><div class="empty"><svg viewBox="0 0 120 120" fill="none" stroke="#74523c" stroke-width="1.8" stroke-linecap="round"><circle cx="60" cy="60" r="59" fill="#fffaf3" stroke="none"/><path d="M51 36a9 9 0 1 1 12 8q-3 1-3 6v4L18 77q-6 5 2 5h80q8 0 2-5L60 54"/><path stroke="#bb9160" d="M85 23q0 10-8 11 8 1 8 11 1-10 9-11-8-1-9-11ZM34 46v10m-5-5h10"/></svg>
+<h2>İlk parçanı ekle</h2>
+<p>Tek bir giysiyi düz bir zeminde veya askıda çek. Fonunu temizleyip ortalayalım.</p>
 
-const client=window.supabase.createClient('https://xspxgbuunyqspsjelflx.supabase.co','sb_publishable_QU7oJzL9NMvG9CdGhden3Q_ioPWIYbd');
+</div><div class="sample">Dolap · Kombin · Takvim · İstekler · Ayıkla · Analiz</div></section><nav id="nav" hidden></nav><main id="main"></main><script>
+const cats=['Üst giyim','Alt giyim','Elbise','Dış giyim','Ayakkabı','Çanta','Aksesuar','Parfüm'];const seasons=['Tüm sezonlar','İlkbahar','Yaz','Sonbahar','Kış'];const tabs=['Gardırobum','Kombin stüdyosu','Takvim','İstek listem','Ayıklama','Analiz'];let db;try{db=JSON.parse(localStorage.getItem('maisonIlos'))||{items:[],outfits:[],calendar:[]}}catch{db={items:[],outfits:[],calendar:[]}}let tab=0,chosen=new Set(),photo='',editing=null;const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const money=n=>Number(n||0).toLocaleString('tr-TR')+' TL';function save(){if(demo||!user)return false;const snapshot=JSON.parse(JSON.stringify(db));const owner=user.id;pending=pending.then(()=>sync(snapshot,owner)).catch(e=>{notice('Kaydedilemedi: '+e.message+' | Tekrar dene veya yedek al.');});return true}function go(i){tab=i;chosen.clear();render()}function opts(a){return a.map(x=>`<option>${esc(x)}</option>`).join('')}function card(x,select=false){return `<article class="item">${x.photo?`<img src="${esc(x.photo)}">`:'<div class="placeholder">${icon(0)}</div>'}<b>${esc(x.name)}</b><p class="muted">${[x.brand,x.color,x.cat].filter(Boolean).map(esc).join(' · ')}<br>${seasonLabel(x.season)}${Number(x.price)>0?'<br>'+amount(x.price,x):''}${detailsOnCard(x)}</p>${select?`<label><input type="checkbox" ${chosen.has(x.id)?'checked':''} onchange="pick('${x.id}',this.checked)"> Kombine ekle</label>`:`<button onclick="edit('${x.id}')">Düzenle</button> ${x.status==='wish'?`<button onclick="statusTo('${x.id}','owned')">Satın aldım</button><button onclick="match('${x.id}')">Uyum analizi</button>`:x.status==='owned'?`<button onclick="wear('${x.id}')">Giydim (${x.wears||0})</button>${x.wears?`<button onclick="wear('${x.id}',-1)">Bir kullanımı geri al</button>`:''}<button onclick="statusTo('${x.id}','remove')">Ayır</button>`:`<button onclick="statusTo('${x.id}','owned')">Geri al</button>`}<button onclick="del('${x.id}')">Sil</button>`}${x.url&&/^https?:\/\//i.test(x.url)?`<p><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">Mağazada aç ↗</a></p>`:''}</article>`}function render(){navigate();let owned=db.items.filter(x=>x.status==='owned');let m=$('main');if([0,3,4].includes(tab)){collection()}else if(tab===1){m.innerHTML=`<div class="panel"><h2>Kombin stüdyosu</h2><input id="oname" placeholder="Kombin adı"><button class="primary" onclick="makeOutfit()">Kombini kaydet</button><label>Mevsim<select id="studioSeason" onchange="outfitSeason=this.value;chosen.clear();studioList()"><option value="">Tümü</option>${opts(year)}</select></label><label>Konum<select id="studioCity" onchange="outfitCity=this.value;chosen.clear();studioList()"><option value="">Tüm konumlar</option>${opts(values('city'))}</select></label><button onclick="suggest()">Kombin öner</button><p class="muted">Öneriler aynı mevsimde giyilebilen, az kullandığın parçalara öncelik verir. Bakımda olanlar gösterilmez. Mevsimi veya konumu değiştirdiğinde seçim temizlenir.</p></div><div class="grid" id="choices"></div><h2>Kayıtlı kombinler</h2>${db.outfits.map(o=>`<div class="panel"><b>${esc(o.name)}</b><div class="grid">${o.ids.map(id=>db.items.find(x=>x.id===id)).filter(Boolean).map(x=>card(x,true)).join('')}</div><button onclick="removeOutfit('${o.id}')">Kombini sil</button></div>`).join('')}`;studioList()}else if(tab===2){m.innerHTML=`<div class="panel"><h2>Kombin takvimi</h2><input type="date" id="date"><select id="outfit">${db.outfits.map(o=>`<option value="${o.id}">${esc(o.name)}</option>`).join('')}</select><button onclick="plan()">Planla</button></div>${db.calendar.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(c=>`<div class="panel">${esc(c.date)} · ${esc(db.outfits.find(o=>o.id===c.outfit)?.name||'Silinmiş kombin')} <button onclick="unplan('${c.id}')">Kaldır</button></div>`).join('')}`}else{m.innerHTML=`<div class="panel"><h2>Gardırop analizi</h2><div class="stats"><div><b>${owned.length}</b>Parça</div><div><b>${totals(owned)}</b>Toplam alış fiyatı</div><div><b>${owned.reduce((s,x)=>s+(x.wears||0),0)}</b>Kullanım</div></div>${owned.map(x=>`<p>${esc(x.name)} · ${x.wears||0} kullanım · ${x.wears?(Number(x.price)>0?amount(x.price/x.wears,x)+' / kullanım':'Fiyat girilmedi'):'Henüz kayıt yok'}</p>`).join('')}</div><div class="panel"><h2>Yedekleme</h2><button onclick="backup()">Verileri dışa aktar</button><label>Yedekten geri yükle <input type="file" accept="application/json" onchange="restore(this)"></label><p class="muted">${demo?'Geçici deneme. Çıkmadan önce yedek al.':'Veriler hesabınıza kaydedilir.'} </p></div>`}}
+function filter(){let status=['owned','','','wish','remove'][tab];let q=$('q').value.toLocaleLowerCase('tr'),c=$('catf').value,s=$('sf').value,cf=$('cf').value.toLocaleLowerCase('tr'),bf=$('bf').value.toLocaleLowerCase('tr');const extra=[...document.querySelectorAll(".detailFilter")].filter(f=>f.value);let matched=db.items.filter(x=>fits(x,extra)&&x.status===status&&(!c||x.cat===c)&&commonSeason(x.season,s)&&[x.name,x.brand,x.color,x.kind,x.fabric,x.city,x.size,x.pattern,x.occasion].join(' ').toLocaleLowerCase('tr').includes(q)&&x.color.toLocaleLowerCase('tr').includes(cf)&&x.brand.toLocaleLowerCase('tr').includes(bf));$('items').innerHTML=matched.map(x=>card(x)).join('');let total=db.items.filter(x=>x.status===status).length,n=matched.length;let active=[c,s,cf,bf,$('favOnly').checked].filter(Boolean).length+extra.length;
+$('toggle').innerHTML=icon(7)+' Filtrele'+(active?' ('+active+')':'');$('count').textContent=total?n+' / '+total+' parça':'';
+if(!n)$('items').innerHTML=emptyState(total)}
+let demo=false,original='',photoJob=0;
+const icons=['M3 6l5-3q4 5 8 0l5 3 2 5-5 2v8H6v-8l-5-2z','M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4zM19 2v5m-2.5-2.5h5','M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M8 15h3','M12 21C-8 8 6-2 12 7c6-9 20 1 0 14z','M2 5h20v4H2zM4 9v12h16V9M10 13h4','M4 20v-7m8 7V4m8 16V9','M7 18h11a4.5 4.5 0 0 0 0-9A7 7 0 0 0 5 9a4.6 4.6 0 0 0 2 9M9 13l2 2 4-5','M3 7h5m4 0h9M3 17h10m4 0h4M8 5h4v4H8zM13 15h4v4h-4z','M3 6h5l2-3h4l2 3h5v15H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0'];
+function icon(i){return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[i]+'"/></svg>'}
+function navigate(){ $('nav').innerHTML=['Dolap','Kombin','Takvim','İstekler','Ayıkla','Analiz'].map((t,i)=>`<button aria-label="${tabs[i]}" class="${tab===i?'active':''}" onclick="go(${i});scrollTo(0,0)">${icon(i)}${t}</button>`).join('') }
+function collection(){
+$('main').innerHTML=`<div class="row"><h2>${tabs[tab]}</h2><button class="primary" onclick="edit()">＋ Yeni parça</button></div>
+<div id="tools" class="row"><input id="q" type="search" aria-label="Ara" placeholder="Gardıropta ara" oninput="filter()"><button id="toggle" aria-expanded="false" onclick="toggleFilters()">${icon(7)} Filtrele</button></div>
+<div id="filters" hidden><select id="catf" aria-label="Kategori" onchange="filter()"><option value="">Tüm kategoriler</option>${opts(cats)}</select><input type="hidden" id="sf"><input id="cf" placeholder="Renk" oninput="filter()"><input id="bf" placeholder="Marka" oninput="filter()"><button onclick="collection()">Tümünü temizle</button></div>
+<p id="count" class="muted" role="status"></p><div class="grid" id="items"></div><div id="match"></div>`;seasonControl($('sf'),'',true);addFilters();filter()}
+function toggleFilters(){let f=$('filters');f.hidden=!f.hidden;$('toggle').setAttribute('aria-expanded',!f.hidden)}
+function emptyState(total){
+if(total)return '<div class="empty"><h2>Eşleşen parça yok</h2><button onclick="collection()">Aramayı ve filtreleri temizle</button></div>';
+return `<div class="empty"><svg viewBox="0 0 120 120" fill="none" stroke="#74523c" stroke-width="1.8" stroke-linecap="round"><circle cx="60" cy="60" r="59" fill="#fffaf3" stroke="none"/><path d="M51 36a9 9 0 1 1 12 8q-3 1-3 6v4L18 77q-6 5 2 5h80q8 0 2-5L60 54"/><path stroke="#bb9160" d="M85 23q0 10-8 11 8 1 8 11 1-10 9-11-8-1-9-11ZM34 46v10m-5-5h10"/></svg>
+<h2>${tab===0?'İlk parçanı ekle':tab===3?'İstek listen boş':'Ayırdığın parça yok'}</h2>
+<p>${tab===0?'Tek bir giysiyi düz bir zeminde veya askıda çek. Fonunu temizleyip ortalayalım.':tab===3?'Aklında kalan ürünleri bağlantılarıyla birlikte burada sakla.':'Gardırobunda Ayır seçeneğine dokunduğun parçalar burada görünür.'}</p>
+<button class="primary" onclick="${tab===4?'go(0)':'edit();'+(tab===0?"document.getElementById(\'file\').click()":'')}">${tab===0?icon(8)+' Fotoğraf seç':tab===3?'İsteğimi ekle':'Gardırobuma git'}</button></div>`}
+const sheet=document.createElement('dialog');document.body.append(sheet);
+sheet.onclose=()=>{stopSplit();studio=null;++photoJob;sheet.innerHTML='';photo=original=''};
+function edit(id){
+let x=db.items.find(y=>y.id===id)||{};editing=id;original=photo=x.photo||'';
+sheet.innerHTML=`<div class="row"><h2>${id?'Parçayı düzenle':'Yeni parça'}</h2><button aria-label="Kapat" onclick="sheet.close()">✕</button></div>
+<div id="photoBox"><img id="preview" src="${esc(photo)}"><label for="file">${icon(8)} Fotoğraf seç veya çek</label><input id="file" type="file" accept="image/*" hidden onchange="loadPhoto(this)"><div id="photoActions" ${photo?'':'hidden'}><button onclick="clean()">Beyaz fonu sil</button> <button onclick="showPhoto(original)">Geri al</button> <button onclick="showPhoto('')">Kaldır</button></div><span id="info" role="status"></span></div>
+<div class="fields">${[['name','Parça adı'],['brand','Marka'],['color','Renk'],['price','Fiyat (TL)'],['cat','Kategori',cats],['season','Sezon',seasons],['url','Ürün bağlantısı']].map(([k,t,a])=>`<label>${t}${a?`<select id="${k}">${opts(a)}</select>`:`<input id="${k}" ${k==='price'?'type="number" min="0" step="0.01" inputmode="decimal"':''} value="${esc(x[k])}">`}</label>`).join('')}</div>
+<div class="actions"><button onclick="sheet.close()">Vazgeç</button><button class="primary" id="commit" onclick="store()">Kaydet</button></div>`;
+$('cat').value=x.cat||cats[0];detailsForItem(x);studio=null;lastTone="";setupStudio();setupSplit();itemDetails(x);sheet.showModal();sheet.scrollTop=0}
+function showPhoto(s){if($("separate"))$("separate").hidden=!s;photo=s;$('preview').src=s;$('photoActions').hidden=!s&&!original}
+async function loadPhoto(el){const f=el.files[0];if(!f)return;let job=++photoJob,url=URL.createObjectURL(f);$('commit').disabled=true;$('info').textContent='Hazırlanıyor…';
+try{let im=new Image();im.src=url;await im.decode();if(job!==photoJob)return;let c=document.createElement('canvas'),k=Math.min(1,1050/Math.max(im.width,im.height));c.width=im.width*k;c.height=im.height*k;let ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(im,0,0,c.width,c.height);showPhoto(original=c.toDataURL('image/jpeg',.9));catalog(c);sheet.scrollTop=0}
+catch{if(job===photoJob)$('info').textContent='Görsel açılamadı. JPG veya PNG dene.'}
+finally{URL.revokeObjectURL(url);if(job===photoJob){el.value='';$('commit').disabled=false}}}
+function store(){if(!$('price').validity.valid){$('price').closest('details').open=true;$('price').reportValidity();return;}if(!$('name').value.trim()&&$('kind').value.trim())$('name').value=$('kind').value.trim();if(photo&&!$('name').value.trim())$('name').value=$('cat').value;if(!$('name').value.trim())return alert('Parça adı gir.');let old=db.items.find(x=>x.id===editing);let x={id:editing||crypto.randomUUID(),status:old?.status||({0:'owned',3:'wish',4:'remove'}[tab]),wears:old?.wears||0,photo};for(let k of ['name','brand','color','cat','season','price','url'])x[k]=$(k).value.trim();readDetails(x);if(!checkItem(x))return;db.items=db.items.filter(y=>y.id!==x.id);db.items.unshift(x);sheet.close();save();render()}function statusTo(id,s){db.items.find(x=>x.id===id).status=s;save();render()}function wear(id,delta=1){let item=db.items.find(x=>x.id===id);item.wears=Math.max(0,Number(item.wears||0)+delta);save();filter()}function del(id){if(db.outfits.some(o=>o.ids.includes(id)))return alert('Bu parça kayıtlı bir kombinde. Önce kombini kaldır veya parçayı Ayır ile sakla.');if(confirm('Bu parça silinsin mi?')){db.items=db.items.filter(x=>x.id!==id);save();render()}}function pick(id,v){v?chosen.add(id):chosen.delete(id)}function makeOutfit(){if(!chosen.size)return alert('Parça seç.');db.outfits.push({id:crypto.randomUUID(),name:$('oname').value||'Yeni kombin',ids:[...chosen]});chosen.clear();save();render()}function neutral(x){return /siyah|beyaz|ekru|bej|gri|lacivert|kahve|krem/i.test(x.color)}function match(id){let x=db.items.find(y=>y.id===id),a=db.items.filter(y=>availableForOutfit(y)&&y.cat!==x.cat&&commonSeason(y.season,x.season)&&(neutral(y)||neutral(x)||y.color.toLowerCase()===x.color.toLowerCase()));$('match').innerHTML=`<div class="panel"><h2>Olası renk eşleşmeleri (${a.length})</h2><p class="muted">Ortak mevsimi olan parçalar renklerine göre eşleştirilir.</p><div class="grid">${a.map(y=>card(y)).join('')}</div></div>`}function removeOutfit(id){db.outfits=db.outfits.filter(x=>x.id!==id);db.calendar=db.calendar.filter(x=>x.outfit!==id);save();render()}function plan(){if(!$('date').value||!$('outfit').value)return alert('Tarih ve kombin seç.');db.calendar.push({id:crypto.randomUUID(),date:$('date').value,outfit:$('outfit').value});save();render()}function unplan(id){db.calendar=db.calendar.filter(x=>x.id!==id);save();render()}function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='Maison_Ilos_yedek.json';a.click()}function restore(el){let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(!Array.isArray(d.items)||!Array.isArray(d.outfits)||!Array.isArray(d.calendar))throw 0;if(confirm('Yedek kayıtları mevcut kayıtların yanına eklensin mi?')){let im=new Map(),om=new Map();for(const x of d.items){let id=crypto.randomUUID();im.set(x.id,id);db.items.push({...x,id})}for(const x of d.outfits){let id=crypto.randomUUID();om.set(x.id,id);db.outfits.push({...x,id,ids:x.ids.map(i=>im.get(i)).filter(Boolean)})}for(const x of d.calendar)if(om.has(x.outfit))db.calendar.push({...x,id:crypto.randomUUID(),outfit:om.get(x.outfit)});save();render()}}catch{alert('Geçersiz yedek')}};if(el.files[0])r.readAsText(el.files[0])}
+
+let client=null;function connect(){if(demo)return;client=window.supabase?.createClient('https://xspxgbuunyqspsjelflx.supabase.co','sb_publishable_QU7oJzL9NMvG9CdGhden3Q_ioPWIYbd');
+loginUI();client?.auth.onAuthStateChange((event,session)=>{setTimeout(()=>sessionChanged(session),0)});}
 const legacy=db;db={items:[],outfits:[],calendar:[]};let user=null, baseline={items:[],outfits:[],calendar:[]},pending=Promise.resolve(),paths=new Map();
 const authBox=document.createElement('div');authBox.className='panel';authBox.style.cssText='max-width:500px;margin:16px auto';document.querySelector('header').after(authBox);
 function notice(t){const e=document.getElementById('cloudmsg');if(e)e.textContent=t;}
 function check(r){if(r.error)throw r.error;return r.data;}
 const tables={items:'wardrobe_items',outfits:'wardrobe_outfits',calendar:'wardrobe_calendar'};
-function loginUI(){document.getElementById('nav').hidden=true;document.getElementById('nav').style.display='none';$('main').innerHTML='';authBox.innerHTML=`<h2>Maison de Soi hesabım</h2><form id="loginform"><label>E-posta <input id="email" type="email" required autocomplete="email"></label><label>Şifre <input id="password" type="password" required minlength="6" autocomplete="current-password"></label><button class="primary" type="submit">Giriş yap</button> <button type="button" id="signup">Hesap oluştur</button></form><p id="cloudmsg" role="status"></p>`;async function auth(signup){try{let email=$('email').value.trim(),password=$('password').value;let r=signup?await client.auth.signUp({email,password}):await client.auth.signInWithPassword({email,password});check(r);if(!r.data.session)notice('E-postanızı kontrol edip hesabınızı doğrulayın.');}catch(e){notice(e.message)}}$('loginform').onsubmit=e=>{e.preventDefault();auth(false)};$('signup').onclick=()=>{if($('loginform').reportValidity())auth(true)};}
-async function loadCloud(){const uid=user.id;let [items,outfits,calendar]=await Promise.all(Object.values(tables).map(async t=>check(await client.from(t).select('*').eq('user_id',uid))));paths.clear();let mapped=await Promise.all(items.map(async x=>{let photo='';if(x.image_path){let blob=check(await client.storage.from('wardrobe-photos').download(x.image_path));photo=await new Promise((resolve,reject)=>{let r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob)});paths.set(x.id,{photo,path:x.image_path});}return {id:x.id,name:x.name,cat:x.category,color:x.color||'',brand:x.brand||'',season:x.season||'Tüm sezonlar',price:x.purchase_price||0,url:x.product_url||'',wears:x.wear_count||0,status:x.status,photo}}));db={items:mapped,outfits:outfits.map(x=>({id:x.id,name:x.name,ids:x.item_ids||[]})),calendar:calendar.map(x=>({id:x.id,date:x.planned_date,outfit:x.outfit_id}))};baseline=JSON.parse(JSON.stringify(db));}
+function loginUI(){authBox.id='';authBox.className='panel';authBox.style.cssText='max-width:460px;margin:20px auto';document.getElementById('nav').hidden=true;document.getElementById('nav').style.display='none';$('main').innerHTML='';authBox.innerHTML=`<h2>Maison de Soi hesabım</h2><form id="loginform"><label>E-posta <input id="email" type="email" required autocomplete="email"></label><label>Şifre <input id="password" type="password" required minlength="6" autocomplete="current-password"></label><button class="primary" type="submit">Giriş yap</button> <button type="button" id="signup">Hesap oluştur</button></form><hr style="border:0;border-top:1px solid #ddd0c4;margin:20px 0"><button id="demo">Hesapsız dene</button><p class="muted">Deneme kayıtları sayfayı kapatınca veya yenileyince silinir.</p><p id="cloudmsg" role="status"></p>`;$('demo').onclick=()=>{demo=true;authBox.id='account';authBox.style.cssText='';authBox.className='';authBox.innerHTML='<div style="text-align:center;padding-top:12px">Geçici deneme · <button onclick="location.reload()">Denemeden çık</button></div>';$('nav').hidden=false;$('nav').style.display='grid';go(0)};
+if(!client){$('loginform').hidden=true;notice('Buluta bağlanılamadı. İnternet bağlantını kontrol edip sayfayı yenile.')}
+async function auth(signup){try{let email=$('email').value.trim(),password=$('password').value;let r=signup?await client.auth.signUp({email,password}):await client.auth.signInWithPassword({email,password});check(r);if(!r.data.session)notice('E-postanızı kontrol edip hesabınızı doğrulayın.');}catch(e){notice(e.message)}}$('loginform').onsubmit=e=>{e.preventDefault();auth(false)};$('signup').onclick=()=>{if($('loginform').reportValidity())auth(true)};}
+async function loadCloud(){const uid=user.id;let [items,outfits,calendar]=await Promise.all(Object.values(tables).map(async t=>check(await client.from(t).select('*').eq('user_id',uid))));let freshPaths=new Map();let mapped=await Promise.all(items.map(async x=>{let photo='';if(x.image_path){let blob=check(await client.storage.from('wardrobe-photos').download(x.image_path));photo=await new Promise((resolve,reject)=>{let r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob)});freshPaths.set(x.id,{photo,path:x.image_path});}return {id:x.id,name:x.name,cat:x.category,color:x.color||'',brand:x.brand||'',...unpackDetails(x.season),currency:currencyOf(x),price:x.purchase_price||0,url:x.product_url||'',wears:x.wear_count||0,status:x.status,photo}}));if(user?.id!==uid)throw Error('Oturum değişti');paths=freshPaths;db={items:mapped,outfits:outfits.map(x=>({id:x.id,name:x.name,ids:x.item_ids||[]})),calendar:calendar.map(x=>({id:x.id,date:x.planned_date,outfit:x.outfit_id}))};baseline=JSON.parse(JSON.stringify(db));}
 async function sync(next,uid){if(user?.id!==uid)throw Error('Oturum değişti');notice('Kaydediliyor…');for(const k of ['calendar','outfits','items']){for(const x of baseline[k])if(!next[k].some(y=>y.id===x.id)){check(await client.from(tables[k]).delete().eq('id',x.id).eq('user_id',uid));}}
-for(const k of ['items','outfits','calendar'])for(const x of next[k]){if(JSON.stringify(x)===JSON.stringify(baseline[k].find(y=>y.id===x.id)))continue;let row={id:x.id,user_id:uid};if(k==='items'){let old=paths.get(x.id),path=null;if(x.photo){if(old?.photo===x.photo)path=old.path;else{if(!x.photo.startsWith('data:image/'))throw Error('Geçersiz fotoğraf');let blob=await (await fetch(x.photo)).blob();path=uid+'/'+x.id+'/'+crypto.randomUUID()+(blob.type==='image/png'?'.png':'.jpg');check(await client.storage.from('wardrobe-photos').upload(path,blob,{contentType:blob.type}));paths.set(x.id,{photo:x.photo,path});}}Object.assign(row,{name:x.name,category:x.cat,color:x.color,brand:x.brand,season:x.season,purchase_price:Number(x.price||0),currency:'TRY',image_path:path,wear_count:x.wears||0,status:x.status,product_url:x.url||null});}else if(k==='outfits')Object.assign(row,{name:x.name,item_ids:x.ids});else Object.assign(row,{planned_date:x.date,outfit_id:x.outfit});check(await client.from(tables[k]).upsert(row));}baseline=next;notice('Buluta kaydedildi');}
+for(const k of ['items','outfits','calendar'])for(const x of next[k]){if(JSON.stringify(x)===JSON.stringify(baseline[k].find(y=>y.id===x.id)))continue;let row={id:x.id,user_id:uid};if(k==='items'){let old=paths.get(x.id),path=null;if(x.photo){if(old?.photo===x.photo)path=old.path;else{if(!x.photo.startsWith('data:image/'))throw Error('Geçersiz fotoğraf');let blob=await (await fetch(x.photo)).blob();path=uid+'/'+x.id+'/'+crypto.randomUUID()+(blob.type==='image/png'?'.png':'.jpg');check(await client.storage.from('wardrobe-photos').upload(path,blob,{contentType:blob.type}));paths.set(x.id,{photo:x.photo,path});}}Object.assign(row,{name:x.name,category:x.cat,color:x.color,brand:x.brand,season:packDetails(x),purchase_price:Number(x.price||0),currency:currencyOf(x),image_path:path,wear_count:x.wears||0,status:x.status,product_url:x.url||null});}else if(k==='outfits')Object.assign(row,{name:x.name,item_ids:x.ids});else Object.assign(row,{planned_date:x.date,outfit_id:x.outfit});check(await client.from(tables[k]).upsert(row));}baseline=next;notice('Buluta kaydedildi');}
 function importLegacy(){if(!confirm('Bu cihazdaki eski kayıtlar hesabınıza eklensin mi?'))return;let map=new Map(),om=new Map();for(const x of legacy.items){let id=crypto.randomUUID();map.set(x.id,id);db.items.push({...x,id});}for(const x of legacy.outfits){let id=crypto.randomUUID();om.set(x.id,id);db.outfits.push({...x,id,ids:x.ids.map(i=>map.get(i)).filter(Boolean)});}for(const x of legacy.calendar)if(om.has(x.outfit))db.calendar.push({...x,id:crypto.randomUUID(),outfit:om.get(x.outfit)});save();render();$('importold').disabled=true;}
-async function sessionChanged(session){if(!session){user=null;db={items:[],outfits:[],calendar:[]};loginUI();return;}if(user?.id===session.user.id)return;user=session.user;authBox.innerHTML='<p id="cloudmsg">Kayıtlar yükleniyor…</p>';$('nav').style.display='none';$('main').innerHTML='';try{await loadCloud();authBox.innerHTML='<p id="cloudmsg" role="status">Bulut bağlantısı açık</p><button id="refreshcloud">Eşitle</button> <button id="retrycloud">Tekrar kaydet</button> <button id="logout">Çıkış yap</button>'+ (legacy.items.length?'<button id="importold">Eski cihaz kayıtlarını aktar</button>':'');$('refreshcloud').onclick=async()=>{await pending;if(JSON.stringify(db)!==JSON.stringify(baseline)){notice('Kaydedilmemiş değişiklik var. Önce tekrar kaydet.');return;}try{await loadCloud();render();notice('Güncel kayıtlar yüklendi');}catch(e){notice(e.message)}};$('retrycloud').onclick=()=>save();$('logout').onclick=async()=>{await pending;if(JSON.stringify(db)!==JSON.stringify(baseline)){notice('Önce değişiklikleri kaydet veya yedekle.');return;}await client.auth.signOut()};if($('importold'))$('importold').onclick=importLegacy;$('nav').style.display='grid';render();}catch(e){notice('Yükleme başarısız: '+e.message);user=null;let b=document.createElement('button');b.textContent='Tekrar dene';b.onclick=()=>sessionChanged(session);authBox.append(b);}}
-loginUI();client.auth.onAuthStateChange((event,session)=>{setTimeout(()=>sessionChanged(session),0)});
+async function sessionChanged(session){if(demo&&!session||session&&user?.id===session.user.id)return;if(sheet.open)sheet.close();if(!session){chosen.clear();tab=0;user=null;db={items:[],outfits:[],calendar:[]};loginUI();return;}if(user?.id===session.user.id)return;demo=false;chosen.clear();user=session.user;authBox.innerHTML='<p id="cloudmsg">Kayıtlar yükleniyor…</p>';$('nav').style.display='none';$('main').innerHTML='';try{await loadCloud();authBox.className='';authBox.style.cssText='';authBox.id='account';$('nav').hidden=false;authBox.innerHTML='<details><summary>'+icon(6)+'<span id="cloudmsg" role="status">Bulut bağlantısı açık</span></summary><section><button id="refreshcloud">Eşitle</button> <button id="retrycloud">Tekrar kaydet</button> <button id="logout">Çıkış yap</button>'+ (legacy.items.length?'<button id="importold">Eski cihaz kayıtlarını aktar</button>':'')+'</section></details>';$('refreshcloud').onclick=async()=>{await pending;if(JSON.stringify(db)!==JSON.stringify(baseline)){notice('Kaydedilmemiş değişiklik var. Önce tekrar kaydet.');return;}$('main').inert=true;$('nav').inert=true;authBox.inert=true;try{await loadCloud();render();notice('Güncel kayıtlar yüklendi');}catch(e){notice(e.message)}finally{$('main').inert=false;$('nav').inert=false;authBox.inert=false}};$('retrycloud').onclick=()=>save();$('logout').onclick=async()=>{await pending;if(JSON.stringify(db)!==JSON.stringify(baseline)){notice('Önce değişiklikleri kaydet veya yedekle.');return;}await client.auth.signOut()};if($('importold'))$('importold').onclick=importLegacy;$('nav').style.display='grid';render();}catch(e){notice('Yükleme başarısız: '+e.message);user=null;let b=document.createElement('button');b.textContent='Tekrar dene';b.onclick=()=>sessionChanged(session);authBox.append(b);}}
+loginUI();$('staticView').hidden=true;
+notice('Bulut bağlantısı kuruluyor…');
+const sdk=document.createElement('script');
+sdk.onload=()=>{try{connect()}catch{if(!demo)notice('Bulut bağlantısı kurulamadı. Hesapsız deneyebilirsin.')}};
+sdk.onerror=()=>{if(!demo)notice('Buluta bağlanılamadı. Hesapsız deneyebilirsin.')};
+sdk.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+document.head.append(sdk);
+</script><script>
+const types={1:['Şapka',6],3:['Güneş gözlüğü',6],4:['Üst giyim',0],5:['Etek',1],6:['Pantolon',1],7:['Elbise',2],8:['Kemer',6],9:['Ayakkabı',4],16:['Çanta',5],17:['Şal',6]};
+const palette={'Siyah':'19191c','Antrasit':'424249','Gri':'868589','Açık gri':'c6c8cc','Beyaz':'f9f9f9','Ekru':'f0e9d9','Krem':'e5d8ba','Bej':'cbb598','Vizon':'a28c7a','Acı kahve':'493126','Kahverengi':'80543a','Lacivert':'202d4a','Mavi':'43699c','Açık mavi':'99b7d2','Petrol mavisi':'205965','Yeşil':'397650','Haki':'6b7144','Bordo':'752434','Kırmızı':'c22c2e','Turuncu':'df7633','Sarı':'e7c042','Pembe':'e89cb0','Mor':'76489c','Mürdüm':'613452'};
+function tone(rgb){
+ let min=Infinity,name='';
+ for(const [key,hex] of Object.entries(palette)){
+ let dist=rgb.reduce((s,x,i)=>s+(x-parseInt(hex.slice(2*i,2*i+2),16))**2,0);
+ if(dist<min){min=dist;name=key}
+ }
+ return name
+}
+function board(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c}
+function cut(src,mask,type){
+ const {width:w,height:h}=src,c=board(w,h),g=c.getContext('2d');
+ g.drawImage(src,0,0);g.globalCompositeOperation='destination-in';g.drawImage(mask,0,0,w,h);
+ const data=g.getImageData(0,0,w,h).data,bins=new Map();
+ let l=w,t=h,r=-1,b=-1,count=0;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+ const i=4*(y*w+x);if(data[i+3]<128)continue;
+ count++;l=Math.min(x,l);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y);
+ const key=(data[i]>>5)*64+(data[i+1]>>5)*8+(data[i+2]>>5);
+ let bin=bins.get(key);if(!bin){bin=[0,0,0,0];bins.set(key,bin)}
+ bin[0]++;for(let j=0;j<3;j++)bin[j+1]+=data[i+j]
+ }
+ if(count<Math.max(15,w*h*.0005))return;
+ const best=[...bins.values()].sort((a,b)=>b[0]-a[0])[0],color=tone(best.slice(1).map(x=>x/best[0]));
+ if(!type)return {color};const dest=board(r-l+9,b-t+9);dest.getContext('2d').drawImage(c,-l+4,-t+4);
+ return {name:type[0],color,cat:cats[type[1]],photo:dest.toDataURL('image/png')}
+}
+function extract(src,labels){
+ const masks=new Map();
+ for(let i=0;i<labels.length;i++){
+ let k=labels[i];if(k===10)k=9;if(!types[k])continue;
+ if(!masks.has(k))masks.set(k,new ImageData(512,512));
+ masks.get(k).data[4*i+3]=255
+ }
+ const result=[];
+ for(const [k,im] of masks){
+ let mask=board(512,512);mask.getContext('2d').putImageData(im,0,0);
+ const item=cut(src,mask,types[k]);if(item)result.push(item)
+ }
+ return result
+}
+let splitWorker,splitRun=0;
+function stopSplit(){splitRun++;splitWorker?.terminate();splitWorker=null}
+function setupSplit(){
+ if(editing||tab!==0)return;
+ const button=document.createElement('button');button.id='separate';button.textContent='Kombin fotoğrafından parçaları ayır';button.hidden=!photo;
+ button.onclick=startSplit;$('info').after(button);
+}
+async function startSplit(){
+ stopSplit();const run=splitRun,im=new Image();im.src=original;
+ try{await im.decode()}catch{return alert('Görsel açılamadı. Fotoğrafı yeniden seç.')}
+ if(!sheet.open||run!==splitRun||im.src!==original)return;
+ const src=board(im.width,im.height);src.getContext('2d').drawImage(im,0,0);
+ const pane=document.createElement('section');pane.id='parts';
+ for(const el of sheet.children)el.hidden=true;
+ sheet.append(pane);sheet.scrollTop=0;
+ pane.innerHTML=`<div class="row"><h2>Parçaları ayır</h2><button id="backOne">Geri</button></div>
+ <p class="muted">Fotoğraf cihazında işlenir. İlk otomatik analizde yaklaşık 29 MB model ve çalıştırma dosyaları indirilir.</p>
+ <div class="row"><button class="primary" id="auto">Otomatik ayır</button><button id="hand">Elle seç</button></div>
+ <p role="status" id="splitMsg">Yalnızca seçtiğin parçalar ayrı ayrı kaydedilir.</p>
+ <div id="outline" hidden><p>Bir parçanın çevresine sırayla dokun. En az üç nokta seçince çizgi kendiliğinden kapanır.</p><canvas id="trace"></canvas><div class="row"><button id="undoPoint">Son noktayı sil</button><button id="finishCut">Parçayı ekle</button></div></div>
+ <div id="results"></div><button class="primary" id="saveParts" hidden></button>`;
+ $('backOne').onclick=()=>{stopSplit();pane.remove();for(const el of sheet.children)el.hidden=false;sheet.scrollTop=0};
+ const msg=$('splitMsg'),list=$('results'),saveBtn=$('saveParts'),auto=$('auto');
+ function update(){let n=list.querySelectorAll('input:checked').length;saveBtn.hidden=!n;saveBtn.textContent=n+' parçayı gardıroba ekle'}
+ function add(item){
+ let row=document.createElement('div');row.className='piece';
+ row.innerHTML=`<label><input type="checkbox" checked> Ekle<img alt="Kesilen parça" src="${item.photo}"></label><div><input aria-label="Parça adı" value="${esc(item.name)}" placeholder="Parça adı"><select aria-label="Kategori">${opts(cats)}</select><input aria-label="Renk" value="${esc(item.color)}" placeholder="Renk"></div>`;
+ row.querySelector('select').value=item.cat;seasonInput(row,$("season").value);row.onchange=update;list.append(row);update()
+ }
+ saveBtn.onclick=()=>{
+ const rows=[...list.children].filter(r=>r.querySelector('input').checked);
+ if(!rows.length)return;
+ const selected=rows.map(row=>{
+ const [,n,c]=row.querySelectorAll('input'),cat=row.querySelector('select').value;
+ return {id:crypto.randomUUID(),name:n.value.trim()||cat,cat,color:c.value.trim(),photo:row.querySelector('img').src,brand:'',price:'',season:row.querySelector('.seasonData').value,url:'',wears:0,status:'owned'}
+ });
+ db.items.unshift(...selected);stopSplit();sheet.close();save();render()
+ };
+ auto.onclick=()=>{
+ auto.disabled=true;msg.textContent='Model yükleniyor…';
+ let timer;
+ function fail(){if(run!==splitRun)return;clearTimeout(timer);splitWorker?.terminate();splitWorker=null;auto.disabled=false;msg.textContent='Otomatik ayırma çalışmadı. Elle seçebilir veya yeniden deneyebilirsin.'}
+ try{
+ const tmp=board(512,512),g=tmp.getContext('2d');g.drawImage(src,0,0,512,512);
+ const workerURL=URL.createObjectURL(new Blob(["// SegFormer B2 clothes, ImageNet-normalized RGB, NCHW.\nlet session;\nonmessage=async({data:rgba})=>{\n try{\n const cdn='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';\n if(!session){\n importScripts(cdn+'ort.wasm.min.js');\n ort.env.wasm.wasmPaths=cdn;\n ort.env.wasm.numThreads=1;\n const res=await fetch('https://huggingface.co/Xenova/segformer_b2_clothes/resolve/main/onnx/model_quantized.onnx',{credentials:'omit'});\n if(!res.ok)throw Error('model');\n const model=await res.arrayBuffer();\n postMessage('Model haz\u0131rlan\u0131yor\u2026');\n session=await ort.InferenceSession.create(model,{executionProviders:['wasm'],graphOptimizationLevel:'basic'});\n }\n postMessage('Par\u00e7alar ayr\u0131l\u0131yor\u2026');\n const n=512*512,v=new Float32Array(n*3),mean=[.485,.456,.406],sd=[.229,.224,.225];\n for(let i=0;i<n;i++)for(let c=0;c<3;c++)v[c*n+i]=(rgba[i*4+c]/255-mean[c])/sd[c];\n const out=await session.run({[session.inputNames[0]]:new ort.Tensor('float32',v,[1,3,512,512])});\n const {dims,data}=out[session.outputNames[0]], [b,k,h,w]=dims;\n if(b!==1||k!==18)throw Error('format');\n const labels=new Uint8Array(n);\n for(let y=0;y<512;y++)for(let x=0;x<512;x++){\n const u=Math.max(0,(x+.5)*w/512-.5),t=Math.max(0,(y+.5)*h/512-.5),i=u|0,j=t|0,dx=u-i,dy=t-j;\n const r=i<w-1?1:0,d=j<h-1?w:0;\n let best=-Infinity;\n for(let c=0;c<k;c++){\n const a=(c*h+j)*w+i;\n const score=(1-dy)*((1-dx)*data[a]+dx*data[a+r])+dy*((1-dx)*data[a+d]+dx*data[a+d+r]);\n if(score>best){best=score;labels[y*512+x]=c}\n }\n }\n postMessage(labels,[labels.buffer])\n }catch{postMessage(null)}\n}\n"],{type:'text/javascript'}));try{splitWorker=new Worker(workerURL)}finally{URL.revokeObjectURL(workerURL)}timer=setTimeout(fail,120000);
+ splitWorker.onerror=fail;splitWorker.onmessage=({data})=>{
+ if(run!==splitRun)return;
+ if(typeof data==='string'){msg.textContent=data;return}
+ if(!data)return fail();
+ clearTimeout(timer);splitWorker.terminate();splitWorker=null;
+ try{const items=extract(src,data);items.forEach(add);msg.textContent=items.length?items.length+' parça bulundu. Adları ve renkleri kontrol et. İstemediklerinin işaretini kaldır.':'Parça bulunamadı. Elle seçmeyi dene.';auto.hidden=true}catch{fail()}
+ };
+ splitWorker.postMessage(g.getImageData(0,0,512,512).data)
+ }catch{fail()}
+ };
+ const trace=$('trace'),points=[];trace.width=src.width;trace.height=src.height;
+ function draw(){
+ const g=trace.getContext('2d');g.drawImage(src,0,0);g.beginPath();
+ for(const [x,y] of points)g.lineTo(x,y);g.closePath();g.fillStyle='#ffffff44';g.fill();g.strokeStyle='white';g.lineWidth=4;g.stroke();g.strokeStyle='#412719';g.lineWidth=2;g.stroke();
+ for(const [x,y] of points){g.beginPath();g.arc(x,y,6,0,Math.PI*2);g.fillStyle='white';g.fill();g.stroke()}
+ $('finishCut').disabled=points.length<3
+ }
+ $('hand').onclick=()=>{$('outline').hidden=!$('outline').hidden;$('hand').textContent=$('outline').hidden?'Elle seç':'Çizimi kapat';draw()};
+ trace.onclick=e=>{const rect=trace.getBoundingClientRect();points.push([(e.clientX-rect.left)*trace.width/rect.width,(e.clientY-rect.top)*trace.height/rect.height]);draw()};
+ $('undoPoint').onclick=()=>{points.pop();draw()};
+ $('finishCut').onclick=()=>{
+ let mask=board(src.width,src.height),g=mask.getContext('2d');g.beginPath();for(const [x,y] of points)g.lineTo(x,y);g.closePath();g.fill();
+ const item=cut(src,mask,['',0]);if(!item)return alert('Biraz daha geniş bir alan seç.');
+ add(item);points.length=0;$('hand').click();msg.textContent='Yeni parçanın adını ve kategorisini seç. Başka bir parça için tekrar elle seçebilirsin.'
+ }
+}
+
+</script><script>
+// Estimate the backdrop from the four edges. Only remove connected background.
+function silhouette(p,w,h,limit){
+ const n=w*h,edge=[],mask=new Uint8Array(n),queue=new Int32Array(n);
+ for(let i=0;i<w;i++)edge.push(i,n-1-i);
+ for(let i=0;i<h;i++)edge.push(i*w,i*w+w-1);
+ const median=a=>a.sort((x,y)=>x-y)[a.length>>1];
+ const base=[0,1,2].map(k=>median(edge.map(i=>p[4*i+k])));
+ const dist=new Float32Array(n);
+ for(let i=0;i<n;i++){
+ const j=i*4,r=p[j]-base[0],g=p[j+1]-base[1],b=p[j+2]-base[2],l=(r+g+b)/3;
+ dist[i]=Math.sqrt((r-l)**2+(g-l)**2+(b-l)**2+l*l*.6);
+ }
+ let end=0;
+ function visit(i){if(!mask[i]&&dist[i]<=limit){mask[i]=1;queue[end++]=i}}
+ edge.forEach(visit);
+ for(let q=0;q<end;q++){
+ const i=queue[q];if(i%w)visit(i-1);if(i%w<w-1)visit(i+1);if(i>=w)visit(i-w);if(i<n-w)visit(i+w)
+ }
+ // Keep disconnected components such as shoes, suppress isolated specks.
+ for(let j=0;j<n;j++){
+ if(mask[j])continue;
+ let count=0;
+ function push(i){if(!mask[i]){mask[i]=2;queue[count++]=i}}
+ push(j);
+ for(let a=0;a<count;a++){let i=queue[a];if(i%w)push(i-1);if(i%w<w-1)push(i+1);if(i>=w)push(i-w);if(i<n-w)push(i+w)}
+ if(count<n*.0007)for(let a=0;a<count;a++)mask[queue[a]]=1
+ }
+ const out=new Uint8ClampedArray(n);
+ for(let i=0;i<n;i++)out[i]=mask[i]===2?255:0;
+ return out
+}
+let studio=null,lastTone='';
+function setupStudio(){
+ const box=$('photoBox');
+ box.insertAdjacentHTML('afterbegin',`<div id="guide"><b>Tek parça çekimi</b><p>Giysiyi düz bir zemine ser veya askıya as. Gün ışığında, tam karşıdan çek. Dört kenarda da biraz boşluk bırak.</p><p>Açık giysi için koyu, koyu giysi için açık ve desensiz bir fon seç.</p></div>`);
+ $('preview').after(Object.assign(document.createElement('canvas'),{id:'retouch',hidden:true}));
+ $('photoActions').innerHTML=`<div class="modes"><button id="product">Katalog</button><button id="source">Orijinal</button></div>
+ <div id="adjust" hidden><label>Fon temizliği <output id="level">28</output><input aria-label="Fon temizliği" type="range" min="3" max="105" value="28" id="threshold"></label>
+ <div class="modes"><button id="erase">Silgi</button><button id="recover">Geri boya</button><button id="undoStroke">Geri al</button></div>
+ <button id="doneBrush" hidden>Düzeltmeyi bitir</button></div>
+ <button id="removePic">Fotoğrafı kaldır</button>`;
+ $('guide').hidden=!!photo;
+ $('product').onclick=async()=>{
+ if(!studio){const s=original;if(!s)return;const im=new Image();im.src=s;try{await im.decode()}catch{return}if(sheet.open&&original===s)catalog(im);return}
+ renderCatalog()
+ };
+ $('source').onclick=useSource;
+ $('removePic').onclick=()=>{useSource();photo='';$('preview').src='';$('guide').hidden=false;$('removePic').hidden=true;if($('separate'))$('separate').hidden=true;$('info').textContent='Orijinal ile geri getirebilirsin.'};
+ $('threshold').oninput=()=>{if(!studio)return;segmentProduct()};
+ $('erase').onclick=()=>brush(-1);$('recover').onclick=()=>brush(1);
+ $('doneBrush').onclick=()=>{endBrush();renderCatalog()};
+ $('undoStroke').onclick=()=>{if(!studio?.history.length)return;studio.paint=studio.history.pop();if(studio.mode)drawBrush();else renderCatalog()};
+ $('color').oninput=()=>lastTone=null;
+ if(photo)useSource();
+}
+function useSource(){
+ endBrush();photo=original;$('preview').src=photo;$('adjust').hidden=true;
+ $('product').classList.remove('active');$('source').classList.add('active');
+ $('guide').hidden=!!photo;$('removePic').hidden=false;$('info').textContent='';
+ if($('separate'))$('separate').hidden=!photo;
+ if(lastTone&&$('color').value===lastTone)$('color').value='';
+}
+function catalog(im){
+ const w=im.width,h=im.height,c=board(w,h);c.getContext('2d').drawImage(im,0,0);
+ studio={w,h,src:c,p:c.getContext('2d').getImageData(0,0,w,h).data,paint:new Int8Array(w*h),history:[],mode:0};
+ $('threshold').value=28;$('guide').hidden=true;$('removePic').hidden=false;
+ const canvas=$('retouch');canvas.width=w;canvas.height=h;
+ let prev=null;
+ canvas.onpointerdown=e=>{
+ if(!studio.mode||!e.isPrimary)return;
+ canvas.setPointerCapture(e.pointerId);prev=null;studio.history.push(studio.paint.slice());if(studio.history.length>6)studio.history.shift();stroke(e)
+ };
+ canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId))stroke(e)};
+ function stroke(e){
+ const rect=canvas.getBoundingClientRect(),x=(e.clientX-rect.left)*w/rect.width,y=(e.clientY-rect.top)*h/rect.height,r=Math.max(1,8*w/rect.width);
+ const [a,b]=prev||[x,y],steps=Math.ceil(Math.hypot(x-a,y-b)/r*2)||1;
+ for(let k=1;k<=steps;k++){
+ const u=a+(x-a)*k/steps,v=b+(y-b)*k/steps;
+ for(let j=Math.max(0,Math.floor(v-r));j<Math.min(h,v+r);j++)for(let i=Math.max(0,Math.floor(u-r));i<Math.min(w,u+r);i++)if((i-u)**2+(j-v)**2<r*r)studio.paint[j*w+i]=studio.mode
+ }
+ prev=[x,y];drawBrush()
+ }
+ segmentProduct()
+}
+function segmentProduct(){
+ const {w,h,p}=studio;$('level').textContent=$('threshold').value;
+ studio.alpha=silhouette(p,w,h,+$('threshold').value);
+ if(studio.mode)drawBrush();else renderCatalog()
+}
+function visibleAt(i){return studio.paint[i]?studio.paint[i]>0:studio.alpha[i]>0}
+function brush(mode){
+ studio.mode=mode;$('doneBrush').hidden=false;$('preview').hidden=true;$('retouch').hidden=false;
+ $('commit').disabled=true;$('threshold').disabled=true;
+ $('erase').classList.toggle('active',mode<0);$('recover').classList.toggle('active',mode>0);
+ $('info').textContent='Soluk alanlar kaydedilmez. Parmağınla düzeltip bitir.';drawBrush()
+}
+function drawBrush(){
+ const {w,h,p}=studio,d=new ImageData(new Uint8ClampedArray(p),w,h);
+ for(let i=0;i<w*h;i++)if(!visibleAt(i))d.data[i*4+3]=48;
+ $('retouch').getContext('2d').putImageData(d,0,0)
+}
+function endBrush(){
+ if(studio)studio.mode=0;
+ $('commit').disabled=false;$('threshold').disabled=false;$('doneBrush').hidden=true;$('retouch').hidden=true;$('preview').hidden=false;
+ for(let k of ['erase','recover'])$(k).classList.remove('active')
+}
+function renderCatalog(){
+ endBrush();const {w,h,p,src}=studio;
+ const mask=board(w,h),g=mask.getContext('2d'),d=g.createImageData(w,h);let count=0;
+ for(let i=0;i<w*h;i++)if(visibleAt(i)){d.data[i*4+3]=255;count++}
+ $('adjust').hidden=false;$('source').classList.remove('active');$('product').classList.add('active');
+ $('removePic').hidden=false;if($('separate'))$('separate').hidden=false;
+ g.putImageData(d,0,0);
+ const result=count>w*h*.008&&count<w*h*.965&&cut(src,mask,null);
+ if(!result){
+ photo=original;$('preview').src=photo;$('info').textContent='Fon net ayrılamadı. Orijinal korunuyor. Kaydırıcıyı '+(count>w*h/2?'sağa':'sola')+' çek veya farklı bir fon dene.';
+ if(lastTone&&$('color').value===lastTone)$('color').value='';
+ return
+ }
+ let l=w,r=0,t=h,b=0;
+ for(let i=0;i<w*h;i++)if(visibleAt(i)){let x=i%w,y=Math.floor(i/w);l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y)}
+ const layer=board(w,h),ctx=layer.getContext('2d');ctx.drawImage(src,0,0);ctx.globalCompositeOperation='destination-in';ctx.drawImage(mask,0,0);
+ const out=board(640,800),og=out.getContext('2d'),sw=r-l+1,sh=b-t+1,scale=Math.min(564/sw,710/sh);
+ og.imageSmoothingQuality='high';og.drawImage(layer,l,t,sw,sh,(640-sw*scale)/2,(800-sh*scale)/2,sw*scale,sh*scale);
+ photo=out.toDataURL('image/png');$('preview').src=photo;
+ if(!$('color').value||$('color').value===lastTone)$('color').value=lastTone=result.color;
+ $('info').textContent='Kenarları kontrol et. Giysi eksildiyse sola, fon kaldıysa sağa kaydır.'
+}
+
+</script><script>
+const year=seasons.slice(1);
+function months(value){
+ const values=Array.isArray(value)?value:String(value||'').split(/\s*[,|·]\s*/);
+ const picked=year.filter(x=>values.includes(x));
+ return picked.length?picked:year.slice()
+}
+function seasonLabel(value){
+ const set=months(value);return set.length===4?'Dört mevsim':set.join(' · ')
+}
+function commonSeason(a,b){return months(a).some(x=>months(b).includes(x))}
+function seasonControl(dst,value,filterMode=false){
+ let selected=filterMode&&!value?[]:months(value);
+ if(selected.length===4)selected=[];
+ const field=document.createElement('fieldset');field.className='seasons';
+ field.innerHTML='<legend>Mevsim</legend><div></div><p class="muted">'+(filterMode?'Seçtiğin mevsimlerden birine uygun parçalar gösterilir.':'Birden fazla mevsim seçebilirsin.')+'</p>';
+ dst.before(field);field.append(dst);
+ const options=[filterMode?'Tümü':'Dört mevsim',...year];
+ function refresh(){
+ dst.value=selected.length?selected.join(', '):filterMode?'':seasons[0];
+ [...field.querySelectorAll('button')].forEach((b,i)=>b.setAttribute('aria-pressed',i?selected.includes(options[i]):!selected.length))
+ }
+ options.forEach((label,i)=>{
+ const b=document.createElement('button');b.type='button';b.textContent=label;
+ b.onclick=()=>{
+ if(i===0)selected=[];
+ else selected=year.filter(s=>s===label?!selected.includes(s):selected.includes(s));
+ if(selected.length===4)selected=[];
+ refresh();if(filterMode)filter()
+ };
+ field.querySelector('div').append(b)
+ });
+ refresh()
+}
+function seasonInput(parent,initial){
+ let el=document.createElement('input');el.type='hidden';el.className='seasonData';parent.append(el);seasonControl(el,initial);
+}
+function detailsForItem(x){
+ const el=$('season'),label=el.parentElement,hidden=document.createElement('input');
+ hidden.type='hidden';hidden.id='season';label.replaceWith(hidden);seasonControl(hidden,x.season);
+ const url=$('url'),holder=url.parentElement;
+ url.inputMode='url';url.autocapitalize='off';url.placeholder='https://…';url.spellcheck=false;
+ holder.firstChild.textContent='Ürün bağlantısı (isteğe bağlı)';
+ holder.insertAdjacentHTML('beforeend','<span class="hint">Mağazadaki ürün sayfasını yapıştır. Kaydettikten sonra kartından açabilirsin.</span>');
+ if(tab!==3&&!url.value){
+ const detail=document.createElement('details');detail.className='shopDetails';
+ detail.innerHTML='<summary>Ürün bağlantısı ekle</summary>';
+ holder.before(detail);detail.append(holder)
+ }
+ for(const key of ['brand','color','name']){
+ const choices=[...new Set(db.items.map(y=>y[key]).filter(Boolean))];
+ if(!choices.length)continue;
+ const l=document.createElement('datalist');l.id=key+'List';l.innerHTML=opts(choices);sheet.append(l);$(key).setAttribute('list',l.id)
+ }
+}
+function checkItem(x){
+ if(x.url){
+ try{
+ const u=new URL(/^https?:\/\//i.test(x.url)?x.url:'https://'+x.url);
+ if(!u.hostname.includes('.')||u.username||u.password||!/^https?:$/.test(u.protocol))throw Error();
+ x.url=u.href
+ }catch{alert('Geçerli bir mağaza adresi gir veya bağlantıyı boş bırak.');$('url').focus();return false}
+ }
+ const same=(a,b)=>String(a||'').trim().toLocaleLowerCase('tr')===String(b||'').trim().toLocaleLowerCase('tr');
+ const other=db.items.find(y=>y.id!==x.id&&y.status!=='remove'&&((x.url&&y.url===x.url)||(x.name!==x.cat&&['cat','name','brand','color','size','kind'].every(k=>same(x[k],y[k])))));
+ return !other||confirm('“'+other.name+'” '+(other.status==='wish'?'istek listende':'gardırobunda')+' zaten var. Ayrı bir kayıt oluşturulsun mu?')
+}
+let outfitSeason='',outfitCity='';
+function eligible(x){return availableForOutfit(x)&&(!outfitCity||x.city===outfitCity)}
+function studioList(){
+ const items=db.items.filter(x=>eligible(x)&&commonSeason(x.season,outfitSeason));
+ $('choices').innerHTML=items.map(x=>card(x,true)).join('')||'<p>Bu seçim için henüz parça yok.</p>';
+ $('studioSeason').value=outfitSeason;$('studioCity').value=outfitCity
+}
+function suggest(){
+ const available=db.items.filter(x=>eligible(x));
+ let season=outfitSeason;
+ if(!season){
+ const score=s=>new Set(available.filter(x=>months(x.season).includes(s)).map(x=>x.cat)).size;
+ season=year.slice().sort((a,b)=>score(b)-score(a))[0]
+ }
+ const pool=available.filter(x=>months(x.season).includes(season)).sort((a,b)=>(a.wears||0)-(b.wears||0));
+ if(!pool.length)return alert('Bu mevsime uygun parça bulunamadı.');
+ const get=c=>pool.find(x=>x.cat===c);
+ const top=get(cats[0]),bottom=get(cats[1]),dress=get(cats[2]);
+ const base=dress&&(!top||!bottom||dress.wears<top.wears)?[dress]:[top,bottom].filter(Boolean);
+ let accent=base.find(x=>!neutral(x))?.color;
+ for(const cat of cats.slice(3,6)){
+ const y=pool.find(x=>x.cat===cat&&(!accent||neutral(x)||x.color===accent))||get(cat);
+ if(y){base.push(y);if(!accent&&!neutral(y))accent=y.color}
+ }
+ if(!base.length)return alert('Kombin önermek için giysi, ayakkabı veya çanta ekle.');
+ chosen=new Set(base.map(x=>x.id));outfitSeason=season;studioList();
+ if(!$('oname').value)$('oname').value=season+' kombini'
+}
+
+</script><script>
+const kinds=[
+ ['Tişört','Gömlek','Bluz','Kazak','Hırka','Sweatshirt','Atlet','Triko','Body','Büstiyer','Yelek'],
+ ['Pantolon','Jean','Etek','Şort','Tayt','Eşofman altı'],
+ ['Günlük elbise','Triko elbise','Abiye','Tulum'],
+ ['Trençkot','Blazer','Mont','Şişme mont','Palto','Ceket','Yağmurluk','Kaban','Yelek'],
+ ['Babet','Bot','Çizme','Sneaker','Loafer','Topuklu ayakkabı','Sandalet','Terlik'],
+ ['Omuz çantası','Sırt çantası','Çapraz çanta','El çantası','Portföy','Tote'],
+ ['Şapka','Bere','Atkı','Şal','Kemer','Gözlük','Takı','Saat','Eldiven','Çorap'],
+ ['Parfüm','EDP','EDT','Vücut spreyi']
+];
+const units={TRY:'TL',AZN:'AZN',EUR:'EUR',USD:'USD'};
+const extras=['kind','size','fabric','pattern','city','care','bought','occasion','favorite'];
+const sep='|mds1:';
+// Retain the legacy season prefix and store optional details in the same text column.
+function packDetails(x){
+ const meta={};
+ for(const k of extras)if(x[k])meta[k]=x[k];
+ return (x.season||seasons[0])+(Object.keys(meta).length?sep+JSON.stringify(meta):'')
+}
+function unpackDetails(s){
+ const place=String(s||'').indexOf(sep);
+ if(place<0)return {season:s||seasons[0]};
+ const out={season:s.slice(0,place)};
+ try{const obj=JSON.parse(s.slice(place+sep.length));for(const k of extras)if(k==='favorite'?obj[k]===true:typeof obj[k]==='string')out[k]=obj[k]}catch{}
+ return out
+}
+function currencyOf(x){return Object.hasOwn(units,x.currency)?x.currency:'TRY'}
+function amount(n,x){return Number(n||0).toLocaleString('tr-TR',{maximumFractionDigits:2})+' '+units[currencyOf(x)]}
+function totals(items){
+ return Object.keys(units).map(k=>{
+ const sum=items.filter(x=>currencyOf(x)===k).reduce((a,x)=>a+Number(x.price||0),0);
+ return sum?amount(sum,{currency:k}):''
+ }).filter(Boolean).join('<br>')||'—'
+}
+function values(k,initial=[]){return [...new Set([...initial,...db.items.map(x=>x[k]).filter(Boolean)])]}
+function section(title,body,open=false){return '<details class="extra" '+(open?'open':'')+'><summary>'+title+'</summary><div class="pair">'+body+'</div></details>'}
+function field(k,title,x,choices=[]){
+ return `<label>${title}<input id="${k}" maxlength="85" value="${esc(x[k])}" list="list-${k}"><datalist id="list-${k}">${opts(values(k,choices))}</datalist></label>`
+}
+function selectField(k,title,x,choices){
+ return `<label>${title}<select id="${k}"><option value="">Seç</option>${choices.map(v=>`<option ${x[k]===v?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`
+}
+const patterns=['Düz','Çizgili','Kareli','Ekose','Çiçekli','Puantiyeli','Leopar','Geometrik','Desenli','Baskılı'];
+const occasions=['Günlük','İş','Hastane','Davet','Spor','Seyahat','Ev'];
+const careTypes=['Kirli','Yıkamada','Kuru temizlemede','Terzide'];
+function matchCategory(){
+ const key=$('kind').value.trim().toLocaleLowerCase('tr');
+ const matches=kinds.map((options,i)=>options.some(v=>v.toLocaleLowerCase('tr')===key)?cats[i]:null).filter(Boolean);
+ if(matches.length===1&&$('cat').value!==matches[0]){
+ const value=$('kind').value;
+ $('cat').value=matches[0];$('cat').dispatchEvent(new Event('change'));$('kind').value=value
+ }
+}
+function itemDetails(x){
+ const form=sheet.querySelector('.fields');
+ const wrap=id=>$(id).closest('label');
+ const group=document.createElement('div');group.className='itemInfo';
+ const cat=wrap('cat'),price=wrap('price'),color=wrap('color'),url=$('url').closest('details')||wrap('url'),season=form.querySelector('.seasons');
+ form.after(group);
+ group.innerHTML='<div class="pair" id="kindRow"></div><div class="pair" id="colorsRow"></div><div id="pickColors"></div>';
+ $('kindRow').append(cat);
+ $('kindRow').insertAdjacentHTML('beforeend',field('kind','Alt kategori',x));
+ const changeType=()=>{
+ const i=cats.indexOf($('cat').value);
+ $('list-kind').innerHTML=opts([...new Set([...(kinds[i]||[]),...db.items.filter(y=>y.cat===$('cat').value&&y.kind).map(y=>y.kind)])]);
+ $('kind').placeholder=(kinds[i]||[])[0]||'Tür yaz';
+ };
+ changeType();$('kind').onchange=matchCategory;$('cat').onchange=()=>{$('kind').value='';changeType()};
+ $('colorsRow').append(color);$('colorsRow').insertAdjacentHTML('beforeend',selectField('pattern','Desen',x,patterns));
+ $('color').placeholder='Renk seç veya yaz';
+ const colors={...palette,'Buz mavisi':'c0e0ed','Elektrik mavisi':'1658e1','Gül kurusu':'b77981','Altın':'be9745','Gümüş':'bcbfc5'};
+ $('pickColors').innerHTML='<details class="colors"><summary>Renk paleti · Çoklu seçim</summary><div>'+Object.entries(colors).map(([name,hex])=>`<button type="button" aria-label="${name}" title="${name}" style="--swatch:#${hex}"></button>`).join('')+'</div></details>';
+ const selected=()=>$('color').value.split(',').map(a=>a.trim()).filter(Boolean);
+ function update(){
+ const list=selected().map(a=>a.toLocaleLowerCase('tr'));
+ for(const el of $('pickColors').querySelectorAll('button'))el.setAttribute('aria-pressed',list.includes(el.title.toLocaleLowerCase('tr')))
+ }
+ for(const el of $('pickColors').querySelectorAll('button'))el.onclick=()=>{
+ let list=selected();const idx=list.findIndex(a=>a.toLocaleLowerCase('tr')===el.title.toLocaleLowerCase('tr'));
+ if(idx>=0)list.splice(idx,1);else list.push(el.title);
+ $('color').value=list.join(', ');lastTone=null;update()
+ };
+ $('color').addEventListener('input',update);$('pickColors').querySelector('details').ontoggle=update;update();
+ group.append(season);
+ const occasionsHtml='<fieldset class="seasons" id="occasions"><legend>Kullanım alanı</legend><div>'+occasions.map(v=>`<button type="button" aria-pressed="${(x.occasion||'').split(', ').includes(v)}">${v}</button>`).join('')+'</div></fieldset>';
+ group.insertAdjacentHTML('beforeend',
+ section('Beden, kumaş ve kullanım',field('size','Beden / numara',x,['XS','S','M','L','XL','34','36','38','38,5','40'])+field('fabric','Kumaş / malzeme',x,['Pamuk','Yün','Kaşmir','İpek','Keten','Viskon','Deri','Süet','Denim','Polyester','Akrilik'])+occasionsHtml)+
+ section('Konum ve bakım',field('city','Bulunduğu yer',x,['İzmir','Bakı'])+selectField('care','Durum',x,['Hazır',...careTypes]))+
+ section(tab===3?'Fiyat ve mağaza':'Alışveriş bilgileri','<label>Para birimi<select id="currency">'+Object.entries(units).map(([k,v])=>`<option value="${k}" ${currencyOf(x)===k?'selected':''}>${v}</option>`).join('')+'</select></label><label class="wide" '+(tab===3?'hidden':'')+'>Satın alma tarihi<input type="date" id="bought" value="'+esc(x.bought)+'"></label>',tab===3)+
+ '<label class="starCheck"><input type="checkbox" id="favorite" '+(x.favorite?'checked':'')+'> Favorilerime ekle</label>');
+ const shop=$('currency').closest('.pair');price.firstChild.textContent='Fiyat';shop.prepend(price);url.classList.add('wide');shop.append(url);
+ if(x.url)shop.parentElement.open=true;
+ for(const b of $('occasions').querySelectorAll('button'))b.onclick=()=>b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');
+ $('care').options[0].textContent='Belirtilmedi';
+ $('price').placeholder='İsteğe bağlı';if(!Number(x.price))$('price').value='';
+}
+function readDetails(x){
+ matchCategory();x.cat=$('cat').value;
+ for(const k of extras.slice(0,7))x[k]=$(k).value.trim();
+ x.currency=$('currency').value;x.favorite=$('favorite').checked;
+ x.occasion=[...$('occasions').querySelectorAll('[aria-pressed=true]')].map(b=>b.textContent).join(', ');
+ return x
+}
+function detailsOnCard(x){
+ const badges=[x.kind===x.name?null:x.kind,x.size,x.city,x.care].filter(Boolean).map(esc).join(' · ');
+ return (badges?'<br>'+badges:'')+(x.favorite?'<br>♥ Favori':'')
+}
+function addFilters(){
+ const options={kind:'Alt kategori',city:'Konum',size:'Beden',fabric:'Kumaş',pattern:'Desen',care:'Durum',occasion:'Kullanım alanı'};
+ const target=$('filters');
+ for(const [k,label] of Object.entries(options)){
+ const vals=k==='occasion'?occasions:values(k);
+ if(!vals.length)continue;
+ target.insertAdjacentHTML('beforeend',`<select class="detailFilter" data-key="${k}" aria-label="${label}" onchange="filter()"><option value="">${label}</option>${opts(vals)}</select>`)
+ }
+ target.insertAdjacentHTML('beforeend','<label class="starCheck"><input id="favOnly" type="checkbox" onchange="filter()"> Favoriler</label>');
+}
+function fits(x,fields){
+ return (!$('favOnly').checked||x.favorite)&&fields.every(f=>f.dataset.key==='occasion'?(x.occasion||'').split(', ').includes(f.value):x[f.dataset.key]===f.value)
+}
+function availableForOutfit(x){return x.status==='owned'&&!careTypes.includes(x.care)}
+
 </script></html>
